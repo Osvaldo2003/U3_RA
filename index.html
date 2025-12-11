@@ -1,0 +1,383 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+  <title>AutoDiag – Demo Front & Back</title>
+
+  <style>
+    /* ======== ESTILOS GENERALES ======== */
+    body {
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background-color: #020617;
+      color: #e5e7eb;
+      margin: 0;
+      padding: 20px;
+    }
+    h1, h2 {
+      color: #fbbf24;
+      margin-top: 0;
+    }
+    .small {
+      font-size: 0.85rem;
+      color: #9ca3af;
+    }
+    .tag {
+      display: inline-block;
+      padding: 2px 6px;
+      border-radius: 999px;
+      background-color: #4b5563;
+      font-size: 0.7rem;
+      margin-left: 4px;
+    }
+
+    /* ======== LAYOUT ======== */
+    .container {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 20px;
+    }
+    @media (max-width: 900px) {
+      .container { grid-template-columns: 1fr; }
+    }
+
+    .card {
+      background-color: #0b1120;
+      border-radius: 12px;
+      padding: 16px;
+      border: 1px solid #1f2937;
+      box-shadow: 0 10px 20px rgba(0,0,0,0.25);
+    }
+
+    /* ======== FORMULARIOS ======== */
+    label {
+      display: block;
+      margin-top: 8px;
+      font-size: 0.9rem;
+      color: #d1d5db;
+    }
+    input {
+      width: 100%;
+      padding: 6px 8px;
+      margin-top: 2px;
+      border-radius: 6px;
+      border: 1px solid #4b5563;
+      background-color: #020617;
+      color: #e5e7eb;
+    }
+
+    button {
+      margin-top: 12px;
+      padding: 8px 12px;
+      border-radius: 6px;
+      border: none;
+      cursor: pointer;
+      background-color: #3b82f6;
+      color: white;
+      font-weight: 600;
+      font-size: 0.9rem;
+    }
+    button.secondary { background-color: #10b981; }
+
+    pre {
+      background-color: #020617;
+      padding: 10px;
+      border-radius: 8px;
+      overflow-x: auto;
+      font-size: 0.8rem;
+      border: 1px solid #111827;
+    }
+
+    /* ======== ÁRBOL ======== */
+    #tree-container {
+      max-height: 400px;
+      overflow: auto;
+      background-color: #020617;
+      border-radius: 8px;
+      padding: 10px;
+      margin-top: 10px;
+      font-size: 0.85rem;
+      border: 1px solid #111827;
+    }
+
+    .tree-root,
+    .tree-root ul {
+      list-style: none;
+      margin: 0;
+      padding-left: 1rem;
+    }
+
+    .tree-root li { margin: 2px 0; }
+
+    .tree-node-label {
+      display: inline-block;
+      padding: 2px 6px;
+      border-radius: 6px;
+      background-color: #111827;
+      border: 1px solid #4b5563;
+    }
+  </style>
+</head>
+
+<body>
+  <h1>AutoDiag</h1>
+
+  <!-- ===================== FORMULARIOS PRINCIPALES ===================== -->
+  <div class="container">
+
+    <!-- ---------- VEHÍCULOS ---------- -->
+    <div class="card">
+      <h2>Crear vehículo <span class="tag">Diccionario</span></h2>
+
+      <form id="vehicle-form">
+        <label>Propietario</label>
+        <input type="text" id="v-owner" required placeholder="Nombre y apellido" />
+
+        <label>Placa</label>
+        <input type="text" id="v-plate" required placeholder="Placas" />
+
+        <label>Modelo</label>
+        <input type="text" id="v-model" required placeholder="Modelo de carro" />
+
+        <button type="submit" id="btn-vehicle">Crear vehículo</button>
+      </form>
+
+      <p class="small">Respuesta backend:</p>
+      <pre id="vehicle-result">{}</pre>
+    </div>
+
+    <!-- ---------- TALLERES ---------- -->
+    <div class="card">
+      <h2>
+        Crear taller  
+        <span class="tag">Lista</span>
+        <span class="tag">Conjunto</span>
+        <span class="tag">Diccionario</span>
+      </h2>
+
+      <form id="workshop-form">
+        <label>Nombre</label>
+        <input type="text" id="w-name" required placeholder="Nombre del taller" />
+
+        <label>Ciudad</label>
+        <input type="text" id="w-city" required placeholder="Municipio" />
+
+        <label>Especialidades (coma separada)</label>
+        <input type="text" id="w-specialties" required placeholder="Ej. FRENOS, MOTOR" />
+
+        <button type="submit" id="btn-workshop">Crear taller</button>
+        <button type="button" class="secondary" id="btn-list-workshops">Listar talleres</button>
+      </form>
+
+      <p class="small">Resultado backend:</p>
+      <pre id="workshop-result">{}</pre>
+    </div>
+  </div>
+
+  <!-- ===================== RESUMEN ===================== -->
+  <div class="card" style="margin-top: 20px;">
+    <h2>Datos almacenados (vista del backend)</h2>
+    <p class="small">Consulta simple para mostrar listas, diccionarios y conjunto.</p>
+    <button class="secondary" id="btn-refresh-summary">Refrescar</button>
+    <pre id="summary-result">{}</pre>
+  </div>
+
+  <!-- ===================== ÁRBOL DE PROBLEMAS ===================== -->
+  <div class="card" style="margin-top: 20px;">
+    <h2>Árbol de problemas <span class="tag">Árbol + Solución</span></h2>
+    <p class="small">
+      Escribe un síntoma y se mostrará el camino de solución en forma de árbol,<br>
+      junto con la especialidad recomendada y talleres que la tienen.<br>
+      Ejemplos: <code>Vibración al frenar</code>, <code>No enciende</code>, <code>Olor a gasolina</code>.
+    </p>
+
+    <label for="symptom-input">Síntoma a buscar</label>
+    <input
+      type="text"
+      id="symptom-input"
+      placeholder="Escribe el problema del vehículo"
+    />
+
+    <button class="secondary" id="btn-load-tree">Buscar solución en árbol</button>
+
+    <div id="tree-container">
+      <p class="small">Escribe un síntoma y haz clic en el botón.</p>
+    </div>
+
+    <p class="small" style="margin-top:8px;">Ruta encontrada:</p>
+    <pre id="path-result">[]</pre>
+
+    <p class="small" style="margin-top:8px;">Solución sugerida:</p>
+    <pre id="solution-result">Sin solución todavía.</pre>
+  </div>
+
+  <!-- ===================== JS ===================== -->
+  <script>
+    const API_BASE = "http://127.0.0.1:8000";
+
+    /* ---------- VEHÍCULOS ---------- */
+    document.getElementById("vehicle-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+
+      const payload = {
+        owner_name: document.getElementById("v-owner").value,
+        plate: document.getElementById("v-plate").value,
+        model: document.getElementById("v-model").value,
+      };
+
+      const res = await fetch(`${API_BASE}/vehicles`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+
+      document.getElementById("vehicle-result").textContent =
+        JSON.stringify(await res.json(), null, 2);
+    });
+
+    /* ---------- TALLERES ---------- */
+    document.getElementById("workshop-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+
+      const specialties = document
+        .getElementById("w-specialties")
+        .value.split(",")
+        .map((s) => s.trim())
+        .filter((s) => s.length > 0);
+
+      const payload = {
+        name: document.getElementById("w-name").value,
+        city: document.getElementById("w-city").value,
+        specialties: specialties,
+      };
+
+      const res = await fetch(`${API_BASE}/workshops`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+
+      document.getElementById("workshop-result").textContent =
+        JSON.stringify(await res.json(), null, 2);
+    });
+
+    document.getElementById("btn-list-workshops").addEventListener("click", async () => {
+      const res = await fetch(`${API_BASE}/workshops`);
+      document.getElementById("workshop-result").textContent =
+        JSON.stringify(await res.json(), null, 2);
+    });
+
+    /* ---------- RESUMEN ---------- */
+    document.getElementById("btn-refresh-summary").addEventListener("click", async () => {
+      const resW = await fetch(`${API_BASE}/workshops`);
+      const workshops = await resW.json();
+
+      const summary = {
+        talleres_registrados: workshops.length,
+        talleres: workshops,
+        nota: "Estos datos están almacenados en memoria (listas, diccionarios, conjunto).",
+      };
+
+      document.getElementById("summary-result").textContent =
+        JSON.stringify(summary, null, 2);
+    });
+
+    /* ---------- ÁRBOL: SOLUCIÓN POR SÍNTOMA + TALLERES ---------- */
+
+    function renderSolutionTree(path, container) {
+      // path: ["Vehículo", "Frenos", "Vibración al frenar"]
+      container.innerHTML = "";
+      const rootUl = document.createElement("ul");
+      rootUl.classList.add("tree-root");
+
+      let currentUl = rootUl;
+      path.forEach((name) => {
+        const li = document.createElement("li");
+        const label = document.createElement("span");
+        label.textContent = name;
+        label.classList.add("tree-node-label");
+        li.appendChild(label);
+
+        const childUl = document.createElement("ul");
+        li.appendChild(childUl);
+        currentUl.appendChild(li);
+        currentUl = childUl;
+      });
+
+      container.appendChild(rootUl);
+    }
+
+    document.getElementById("btn-load-tree").addEventListener("click", async () => {
+      const container = document.getElementById("tree-container");
+      const pathResult = document.getElementById("path-result");
+      const solutionResult = document.getElementById("solution-result");
+      const symptom = document.getElementById("symptom-input").value.trim();
+
+      if (!symptom) {
+        container.innerHTML = "<p class='small'>Escribe un síntoma primero.</p>";
+        pathResult.textContent = "[]";
+        solutionResult.textContent = "Sin solución todavía.";
+        return;
+      }
+
+      container.textContent = "Buscando solución en el árbol...";
+
+      // 1) Buscar ruta en el árbol
+      const res = await fetch(`${API_BASE}/problems/path?symptom=${encodeURIComponent(symptom)}`);
+      const data = await res.json();
+
+      pathResult.textContent = JSON.stringify(data, null, 2);
+
+      if (!data.path) {
+        container.innerHTML =
+          "<p class='small'>No se encontró ese síntoma en el árbol de problemas.</p>";
+        solutionResult.textContent = "No se encontró una solución específica para ese síntoma.";
+        return;
+      }
+
+      // 2) Dibujar árbol de solución (camino)
+      renderSolutionTree(data.path, container);
+
+      // 3) Determinar categoría/especialidad (segundo nodo del path)
+      //    Ejemplo path: ["Vehículo", "Frenos", "Vibración al frenar"]
+      let category = "GENERAL";
+      if (data.path.length >= 2) {
+        category = data.path[1];  // Motor, Frenos, Suspensión, etc.
+      }
+
+      // 4) Buscar talleres recomendados para esa categoría
+      try {
+        const resRec = await fetch(
+          `${API_BASE}/workshops/recommended?problem_category=${encodeURIComponent(category)}`
+        );
+        const recData = await resRec.json();
+
+        const talleres = recData.recommended || [];
+
+        // 5) Armar mensaje de solución
+        let mensaje = `Problema ingresado: "${symptom}".\n`;
+        mensaje += `Categoría detectada en el árbol: "${category}".\n\n`;
+        mensaje += `Solución sugerida:\n- Llevar el vehículo con un taller especializado en "${category.toUpperCase()}".\n\n`;
+
+        if (talleres.length > 0) {
+          mensaje += "Talleres recomendados con esa especialidad:\n";
+          talleres.forEach((t, i) => {
+            mensaje += `  ${i + 1}. ${t.name} – ${t.city} (especialidades: ${t.specialties.join(", ")})\n`;
+          });
+        } else {
+          mensaje +=
+            "No se encontraron talleres registrados con esa especialidad.\n" +
+            "Registra talleres con esa categoría para ver recomendaciones.";
+        }
+
+        solutionResult.textContent = mensaje;
+      } catch (err) {
+        solutionResult.textContent =
+          "Se detectó la categoría \"" + category + "\", pero hubo un error obteniendo los talleres: " + err;
+      }
+    });
+  </script>
+
+</body>
+</html>
